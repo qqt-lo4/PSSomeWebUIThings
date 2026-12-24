@@ -331,7 +331,20 @@ function New-HTMLReport {
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; color: #333; min-height: 100vh; }
 
     .topbar { position: fixed; top: 0; left: 0; right: 0; height: 48px; background: $NavColor; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
-    .topbar-left { display: flex; align-items: center; gap: 6px; }
+    .topbar-left { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; }
+    .tab-strip { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; overflow: hidden; }
+    .tab-strip .tab { flex: 0 0 auto; white-space: nowrap; }
+    .tab-strip .tab.tab-hidden { display: none; }
+    .tab-overflow { flex: 0 0 auto; background: rgba(255,255,255,0.1); border: none; color: #fff; font-size: 13px; font-weight: 600; padding: 6px 10px; cursor: pointer; border-radius: 4px; white-space: nowrap; }
+    .tab-overflow:hover { background: rgba(255,255,255,0.2); }
+    .tab-overflow[hidden] { display: none; }
+    .tab-menu { position: fixed; top: 52px; z-index: 101; min-width: 220px; max-width: 360px; max-height: 70vh; display: flex; flex-direction: column; background: #fff; color: #333; border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,0.3); overflow: hidden; }
+    .tab-menu[hidden] { display: none; }
+    .tab-menu input { border: none; border-bottom: 1px solid #ddd; padding: 8px 10px; font-size: 13px; outline: none; }
+    .tab-menu-list { overflow-y: auto; }
+    .tab-menu-item { display: block; width: 100%; text-align: left; background: none; border: none; padding: 7px 12px; font-size: 13px; cursor: pointer; color: #333; }
+    .tab-menu-item:hover { background: #eef2f7; }
+    .topbar-right { flex: 0 0 auto; margin-left: 12px; }
     .topbar-right { font-size: 12px; color: #a0b4c8; white-space: nowrap; }
     .brand { font-weight: 700; font-size: 15px; color: #fff; margin-right: 16px; }
     .tab { background: none; border: none; color: #a0b4c8; font-size: 13px; font-weight: 500; padding: 6px 14px; cursor: pointer; border-radius: 4px; }
@@ -505,12 +518,19 @@ $sPSHighlighterCSS
 <nav class="topbar">
     <div class="topbar-left">
         <span class="brand">$([System.Web.HttpUtility]::HtmlEncode($Brand))</span>
+        <div class="tab-strip" id="tabStrip">
         $sTabButtons
+        </div>
+        <button class="tab-overflow" id="tabOverflowBtn" type="button" hidden title="Show the tabs that do not fit"></button>
     </div>
     <div class="topbar-right">
         <span>$([System.Web.HttpUtility]::HtmlEncode($DeviceInfo)) &middot; <span$sDateTitle>$sExportDate</span> &middot; $ObjectCount objects</span>
     </div>
 </nav>
+<div class="tab-menu" id="tabMenu" hidden>
+    <input type="text" id="tabMenuFilter" placeholder="Filter tabs..." autocomplete="off">
+    <div class="tab-menu-list" id="tabMenuList"></div>
+</div>
 
 <aside class="sidebar">
     <div class="context-selector" id="contextSelector">
@@ -705,6 +725,7 @@ __SECTIONS_PLACEHOLDER__
     function showTab(tabName) {
         currentTab = tabName; currentFilter = '__all__';
         document.querySelectorAll('.tab').forEach(function(btn) { btn.classList.toggle('active', btn.dataset.tab === tabName); });
+        updateTabOverflow();
 
         // If leaving an external-section tab, restore main content
         if (currentExternal && !externalSections[tabName]) {
@@ -758,6 +779,82 @@ __SECTIONS_PLACEHOLDER__
     }
 
     document.querySelectorAll('.tab').forEach(function(btn) { btn.addEventListener('click', function() { showTab(btn.dataset.tab); }); });
+
+    // Tab overflow: tabs that do not fit in the top bar are hidden and listed in a dropdown
+    // (with a filter box), like a browser. The active tab always stays visible.
+    function updateTabOverflow() {
+        var strip = document.getElementById('tabStrip');
+        var ovBtn = document.getElementById('tabOverflowBtn');
+        if (!strip || !ovBtn) return;
+        var btns = Array.prototype.slice.call(strip.querySelectorAll('.tab'));
+        btns.forEach(function(b) { b.classList.remove('tab-hidden'); });
+        ovBtn.hidden = true;
+        strip.style.flex = '0 1 auto';
+        var left = document.querySelector('.topbar-left');
+        var brand = left.querySelector('.brand');
+        var avail = left.clientWidth - brand.offsetWidth - 16 /* brand margin */ - 12;
+        var widths = btns.map(function(b) { return b.offsetWidth; });
+        var gap = 6;
+        var total = widths.reduce(function(a, w) { return a + w + gap; }, -gap);
+        if (total <= avail) { buildTabMenu([]); return; }
+        ovBtn.hidden = false;
+        ovBtn.textContent = '\u00BB ' + btns.length;
+        avail -= ovBtn.offsetWidth + gap;
+        var activeIdx = btns.findIndex(function(b) { return b.classList.contains('active'); });
+        var shown = [], used = 0, i;
+        for (i = 0; i < btns.length; i++) {
+            var need = widths[i] + (shown.length ? gap : 0);
+            if (used + need > avail) break;
+            shown.push(i); used += need;
+        }
+        if (activeIdx >= 0 && shown.indexOf(activeIdx) < 0) {
+            var needA = widths[activeIdx] + gap;
+            while (shown.length && used + needA > avail) {
+                var last = shown.pop(); used -= widths[last] + (shown.length ? gap : 0);
+            }
+            shown.push(activeIdx);
+        }
+        var hiddenIdx = [];
+        btns.forEach(function(b, k) {
+            if (shown.indexOf(k) < 0) { b.classList.add('tab-hidden'); hiddenIdx.push(k); }
+        });
+        ovBtn.textContent = '\u00BB ' + hiddenIdx.length;
+        buildTabMenu(hiddenIdx.map(function(k) { return btns[k].dataset.tab; }));
+    }
+
+    var tabMenuNames = [];
+    function buildTabMenu(names) {
+        tabMenuNames = names;
+        renderTabMenu();
+        if (!names.length) closeTabMenu();
+    }
+    function renderTabMenu() {
+        var list = document.getElementById('tabMenuList');
+        var q = document.getElementById('tabMenuFilter').value.toLowerCase();
+        list.innerHTML = '';
+        tabMenuNames.forEach(function(n) {
+            if (q && n.toLowerCase().indexOf(q) < 0) return;
+            var it = document.createElement('button');
+            it.type = 'button'; it.className = 'tab-menu-item'; it.textContent = n;
+            it.addEventListener('click', function() { closeTabMenu(); showTab(n); });
+            list.appendChild(it);
+        });
+    }
+    function closeTabMenu() { document.getElementById('tabMenu').hidden = true; }
+    document.getElementById('tabOverflowBtn').addEventListener('click', function(e) {
+        e.stopPropagation();
+        var menu = document.getElementById('tabMenu');
+        if (!menu.hidden) { closeTabMenu(); return; }
+        var r = this.getBoundingClientRect();
+        menu.style.left = Math.max(4, Math.min(r.left, window.innerWidth - 370)) + 'px';
+        menu.hidden = false;
+        var f = document.getElementById('tabMenuFilter'); f.value = ''; renderTabMenu(); f.focus();
+    });
+    document.getElementById('tabMenuFilter').addEventListener('input', renderTabMenu);
+    document.addEventListener('click', function(e) { if (!e.target.closest('#tabMenu')) closeTabMenu(); });
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeTabMenu(); });
+    window.addEventListener('resize', updateTabOverflow);
+    window.addEventListener('load', updateTabOverflow);
     document.getElementById('contextSelect').addEventListener('change', function() { applyFilter(this.value); });
 
     // Section toggle

@@ -8,7 +8,7 @@ A PowerShell module for building standalone, interactive HTML reports: a tabbed 
 
 | Function | Description |
 |----------|-------------|
-| `New-HTMLReport` | Assembles a complete HTML report: top navigation bar, tabs, sidebar with context selector and categories, and all interactive JavaScript (column management, CSV export, filters, JSON viewer, object links, column resize/reorder) |
+| `New-HTMLReport` | Assembles a complete HTML report: top navigation bar, tabs (overflow dropdown with filter when they do not fit), sidebar with context selector and categories, and all interactive JavaScript (column management, CSV export, filters, JSON viewer, object links, column resize/reorder) |
 | `New-HTMLDebugReport` | Generates a sample report exercising the main rendering scenarios (numeric/date/string columns, long and wide tables, links, empty sections) to iterate on UI features |
 
 ### Sections (4 functions)
