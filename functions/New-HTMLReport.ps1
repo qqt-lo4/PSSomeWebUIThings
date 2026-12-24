@@ -128,7 +128,7 @@ function New-HTMLReport {
                 $sParent  = if ($_.parent)         { ",`"parent`":`"$($_.parent)`"" } else { "" }
                 # notFilterable items are kept in the dropdown so the
                 # auditor sees the full hierarchy (parent domains of
-                # scoped children, e.g. eu.stago.grp when only its
+                # scoped children, e.g. eu.contoso.com when only its
                 # children are in scope), but rendered as disabled
                 # options - clicks pass through and the actual scope
                 # set remains the leaves alone.
@@ -881,7 +881,7 @@ __SECTIONS_PLACEHOLDER__
         // Scope the lookup to the section the click originated from: we want
         // links to resolve within the same tab AND same context (domain, device
         // group, etc.) whenever possible, so a GPO named "Default Domain Policy"
-        // clicked from context "stago.grp" does not jump to the one in another
+        // clicked from context "contoso.com" does not jump to the one in another
         // domain.
         var srcSec = link.closest('.section');
         var srcTab = srcSec ? srcSec.dataset.tab : null;
